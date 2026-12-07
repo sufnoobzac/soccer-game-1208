@@ -1,61 +1,88 @@
-// Every tuning number and colour in one place. The playfield is a fixed 1280x720 logical area;
-// the renderer scales it to the window, so no rule below depends on the screen size.
+/** Canvas and pitch layout (pixels). */
+export const WIDTH = 1280;
+export const HEIGHT = 720;
 
-export const FIELD = { width: 1280, height: 720, groundY: 664 };
+export const PITCH = {
+  x: 90,
+  y: 130,
+  w: 1100,
+  h: 460,
+  line: 4,
+};
 
-/** The simulation's fixed step, in seconds: 60 updates a second whatever the display's rate. */
-export const STEP = 1 / 60;
+export const GOAL = {
+  depth: 28,
+  mouth: 168,
+  lineLeft: 90,
+  lineRight: 1190,
+};
+
+export const TEAM = {
+  DUSK: 0,
+  EMBER: 1,
+};
+
+export const TEAMS = [
+  {
+    id: 0,
+    name: 'Dusk Harbor FC',
+    short: 'Dusk',
+    primary: '#1ec8b0',
+    secondary: '#0e5c66',
+    accent: '#7ff0e3',
+  },
+  {
+    id: 1,
+    name: 'Ember Valley',
+    short: 'Ember',
+    primary: '#ff6b5a',
+    secondary: '#8c2f36',
+    accent: '#ffb199',
+  },
+];
+
+export const FORMATION = [
+  { role: 'gk', ax: 0.06, ay: 0.5 },
+  { role: 'def', ax: 0.22, ay: 0.28 },
+  { role: 'def', ax: 0.22, ay: 0.72 },
+  { role: 'mid', ax: 0.38, ay: 0.5 },
+  { role: 'fwd', ax: 0.52, ay: 0.5 },
+];
+
+export const DIFFICULTY = {
+  easy: { reaction: 0.72, pass: 0.78, speed: 0.95, label: 'Easy' },
+  normal: { reaction: 1, pass: 1, speed: 1, label: 'Normal' },
+  hard: { reaction: 1.28, pass: 1.12, speed: 1.05, label: 'Hard' },
+};
+
+export const MATCH_MINUTES = [1, 2, 3];
 
 export const PLAYER = {
-  width: 72,
-  height: 24,
-  speed: 560,
-  invulnerable: 1.5,
+  radius: 16,
+  maxSpeed: 210,
+  accel: 680,
+  friction: 0.86,
+  slideBoost: 340,
+  slideDuration: 0.35,
+  tackleReach: 26,
 };
 
-export const LIVES = 3;
-
-export const BLOCK = {
-  minWidth: 40,
-  maxWidth: 110,
-  height: 36,
-  speed: 240,
-  speedPerLevel: 30,
-  speedJitter: 90,
-  interval: 0.55,
-  intervalScale: 0.88,
-  minInterval: 0.14,
-  dodgePoints: 1,
+export const BALL = {
+  radius: 9,
+  friction: 0.985,
+  maxSpeed: 520,
+  passSpeed: 300,
+  shotSpeed: 460,
+  carryDamp: 0.92,
 };
 
-export const COIN = {
-  size: 24,
-  speed: 190,
-  speedPerLevel: 14,
-  interval: 1.4,
-  intervalJitter: 0.8,
-  points: 10,
+export const CHARGE = {
+  minTap: 0.18,
+  maxHold: 0.85,
+  shotThreshold: 0.32,
 };
 
-/** Seconds of play per level, and the last level: speeds and spawn rates stop growing there. */
-export const LEVEL = { seconds: 12, max: 12 };
-
-/** How many falling things can exist at once; the pool is allocated once, at boot. */
-export const POOL_SIZE = 64;
-
-export const PALETTE = {
-  backdrop: '#11141b',
-  sky: '#1b1f2a',
-  ground: '#2a3040',
-  player: '#4fc3f7',
-  block: '#e5534b',
-  coin: '#f2c94c',
-  panel: '#252b38',
-  text: '#eef1f5',
-  muted: '#8b93a3',
-};
-
-export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
-
-/** Where the best score is kept between visits (this browser only). */
-export const BEST_KEY = 'block-dodger.best';
+export const KICKOFF_PAUSE = 0.9;
+export const GOAL_CELEB_TIME = 2.6;
+export const FIXED_DT = 1 / 60;
+export const MAX_FRAME = 0.25;

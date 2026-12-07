@@ -1,50 +1,38 @@
-// Boot and the one loop: input is read every frame, the world advances in fixed 1/60 s steps
-// (several in a slow frame, none in a fast one), and the renderer paints what is there. The game
-// moves between four screens: title, play, paused and game over.
-//
-// ?seed=N fixes the falling pattern. ?shot=start|play|end (with &seed=N) stages that scene
-// instead of running the loop, paints it twice and sets window.__shotReady for a screenshot.
-import { BEST_KEY, LIVES, STEP } from './config.js';
-import { createRandom } from './random.js';
-import { createWorld, EVENT_HIT, EVENT_OVER } from './world.js';
-import { ACTION_CONFIRM, ACTION_PAUSE, createInput } from './input.js';
-import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
+import { updateAI } from './ai.js';
+import { isMuted, playMenuJingle, resumeAudio, toggleMute } from './audio.js';
+import { FIXED_DT, MAX_FRAME } from './config.js';
+import { consumeClicks, createInput, isDown, menuPick } from './input.js';
+import {
+  PHASE,
+  cycleMenu,
+  createMenuState,
+  startFromMenu,
+  stepMatch,
+} from './match.js';
+import { createRenderer } from './render.js';
 import { stageShot } from './shots.js';
 
-/** The longest frame the loop catches up on; a longer stall (a hidden tab) is dropped, not replayed. */
-const MAX_FRAME = 0.25;
-
 const params = new URLSearchParams(window.location.search);
-const shot = params.get('shot');
-const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
-const seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() * 4294967296);
+const shotName = params.get('shot');
 
 const canvas = document.getElementById('game');
 const status = document.getElementById('status');
-const world = createWorld(createRandom(seed));
+const input = createInput(canvas);
 const renderer = createRenderer(canvas);
 
-function readBest() {
-  try {
-    return Number.parseInt(window.localStorage.getItem(BEST_KEY) ?? '0', 10) || 0;
-  } catch {
-    return 0;
-  }
-}
-
-function saveBest(value) {
-  try {
-    window.localStorage.setItem(BEST_KEY, String(value));
-  } catch {
-    // Storage can be off (private windows): the best score then lasts this visit only.
-  }
-}
+let screen = PHASE.TITLE;
+let menu = createMenuState();
+let match = null;
+let titlePulse = 0;
+let playedJingle = false;
+let titleEnterWas = false;
+let fullEnterWas = false;
 
 function runShot(name) {
-  const scene = stageShot(name, world);
+  const scene = stageShot(name);
   let painted = 0;
   function paint() {
-    renderer.draw(world.state, scene.screen, scene.best);
+    renderer.draw({ ...scene, muted: isMuted() });
     painted += 1;
     if (painted < 2) requestAnimationFrame(paint);
     else window.__shotReady = true;
@@ -52,83 +40,99 @@ function runShot(name) {
   requestAnimationFrame(paint);
 }
 
-function runGame() {
-  const input = createInput(canvas);
-  let screen = SCREEN_TITLE;
-  let best = readBest();
-  let accumulator = 0;
+if (shotName) {
+  runShot(shotName);
+} else {
+  let accum = 0;
   let last = performance.now();
 
-  // Screen readers (and anyone watching the page's text) hear the screen changes and each hit.
-  function announce(message) {
-    status.textContent = message;
-  }
+  function loop(now) {
+    const frame = Math.min((now - last) / 1000, MAX_FRAME);
+    last = now;
+    accum += frame;
 
-  function startGame() {
-    world.reset();
-    accumulator = 0;
-    screen = SCREEN_PLAY;
-    announce(`Playing. ${LIVES} lives.`);
-  }
-
-  function endGame() {
-    screen = SCREEN_OVER;
-    if (world.state.score > best) {
-      best = world.state.score;
-      saveBest(best);
+    const clicks = consumeClicks();
+    for (const c of clicks) {
+      if (c.type === 'mute') toggleMute();
+      if (c.type === 'click' && match && c.x > 1220 && c.y < 70) toggleMute();
     }
-    announce(`Game over. Score ${world.state.score}. Best ${best}.`);
-  }
 
-  function handleActions() {
-    const actions = input.takeActions();
-    if (actions & ACTION_CONFIRM && (screen === SCREEN_TITLE || screen === SCREEN_OVER)) startGame();
-    else if (actions & ACTION_PAUSE && screen === SCREEN_PLAY) {
-      screen = SCREEN_PAUSED;
-      announce('Paused.');
-    } else if (actions & (ACTION_PAUSE | ACTION_CONFIRM) && screen === SCREEN_PAUSED) {
-      screen = SCREEN_PLAY;
-      announce('Playing.');
-    }
-  }
-
-  function step() {
-    if (screen === SCREEN_TITLE) {
-      world.step(STEP, 0, true);
+    if (screen === PHASE.TITLE) {
+      titlePulse = (titlePulse + frame * 0.8) % 1;
+      if (!playedJingle) {
+        playedJingle = true;
+        resumeAudio();
+        playMenuJingle();
+      }
+      handleTitleInput(clicks);
+      renderer.draw({ phase: PHASE.TITLE, menu, match: null, muted: isMuted(), pulse: titlePulse });
+      requestAnimationFrame(loop);
       return;
     }
-    const events = world.step(STEP, input.direction(), false);
-    if (events & EVENT_OVER) endGame();
-    else if (events & EVENT_HIT) announce(world.state.lives === 1 ? 'Hit. 1 life left.' : `Hit. ${world.state.lives} lives left.`);
-  }
 
-  function frame(now) {
-    requestAnimationFrame(frame);
-    accumulator += Math.min((now - last) / 1000, MAX_FRAME);
-    last = now;
-    handleActions();
-    if (screen === SCREEN_TITLE || screen === SCREEN_PLAY) {
-      while (accumulator >= STEP && (screen === SCREEN_TITLE || screen === SCREEN_PLAY)) {
-        step();
-        accumulator -= STEP;
+    if (match?.phase === PHASE.FULLTIME) {
+      const enterDown = isDown('Enter');
+      if (clicks.some((c) => c.type === 'click') || (fullEnterWas && !enterDown)) {
+        screen = PHASE.TITLE;
+        match = null;
+        playedJingle = false;
       }
-    } else {
-      accumulator = 0;
+      fullEnterWas = enterDown;
+      renderer.draw({ phase: PHASE.FULLTIME, match, menu, muted: isMuted(), pulse: 0 });
+      requestAnimationFrame(loop);
+      return;
     }
-    renderer.draw(world.state, screen, best);
+
+    while (accum >= FIXED_DT) {
+      stepMatch(match, input, updateAI, FIXED_DT);
+      accum -= FIXED_DT;
+    }
+
+    renderer.draw({ phase: match.phase, match, menu, muted: isMuted(), pulse: 0 });
+    const mins = match ? Math.floor(match.clock / 60) : 0;
+    status.textContent = match
+      ? `Score ${match.score[0]} to ${match.score[1]}, ${mins} minutes on the clock`
+      : 'Title menu';
+    requestAnimationFrame(loop);
   }
 
-  // Leaving the tab pauses a running game rather than letting blocks fall unseen.
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && screen === SCREEN_PLAY) {
-      screen = SCREEN_PAUSED;
-      announce('Paused.');
+  const menuFields = ['mode', 'difficulty', 'minutes'];
+  let menuKeyLatch = false;
+
+  function handleTitleInput(clicks) {
+    const rects = renderer.menuRects(menu);
+    const opts = rects.filter((r) => r.id !== 'start');
+    menuPick(clicks, opts, (id) => cycleMenu(menu, id, 1));
+
+    const left = isDown('ArrowLeft');
+    const right = isDown('ArrowRight');
+    if ((left || right) && !menuKeyLatch) {
+      const field = menuFields[menu.menuFocus];
+      cycleMenu(menu, field, right ? 1 : -1);
+      menuKeyLatch = true;
     }
-  });
+    if (!left && !right) menuKeyLatch = false;
+    if (isDown('ArrowUp') && !menuKeyLatch) {
+      menu.menuFocus = (menu.menuFocus + menuFields.length - 1) % menuFields.length;
+      menuKeyLatch = true;
+    }
+    if (isDown('ArrowDown') && !menuKeyLatch) {
+      menu.menuFocus = (menu.menuFocus + 1) % menuFields.length;
+      menuKeyLatch = true;
+    }
 
-  announce('Block Dodger. Press Space or click to start.');
-  requestAnimationFrame(frame);
+    const start = rects.find((r) => r.id === 'start');
+    const startHit = clicks.some((c) => c.type === 'click' && c.x >= start.x && c.x <= start.x + start.w && c.y >= start.y && c.y <= start.y + start.h);
+    const enterDown = isDown('Enter');
+    if (startHit || (enterDown && !titleEnterWas)) beginMatch();
+    titleEnterWas = enterDown;
+  }
+
+  function beginMatch() {
+    resumeAudio();
+    match = startFromMenu(menu);
+    screen = match.phase;
+  }
+
+  requestAnimationFrame(loop);
 }
-
-if (shot) runShot(shot);
-else runGame();
