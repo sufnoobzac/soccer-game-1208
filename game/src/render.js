@@ -234,7 +234,7 @@ export function createRenderer(canvas) {
     }
   }
 
-  function drawTitle(menu, pulse) {
+  function drawTitle(menu, pulse, pointer) {
     const g = ctx.createRadialGradient(WIDTH / 2, 220, 20, WIDTH / 2, 220, 420);
     g.addColorStop(0, 'rgba(30,200,176,0.18)');
     g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -253,7 +253,7 @@ export function createRenderer(canvas) {
     ctx.fillText('Five-a-side dusk league', WIDTH / 2, 330);
     const rects = menuRects(menu);
     for (const r of rects) {
-      const hover = false;
+      const hover = pointer && pointer.x >= r.x && pointer.x <= r.x + r.w && pointer.y >= r.y && pointer.y <= r.y + r.h;
       ctx.fillStyle = hover ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.35)';
       ctx.strokeStyle = 'rgba(255,255,255,0.35)';
       ctx.fillRect(r.x, r.y, r.w, r.h);
@@ -311,7 +311,7 @@ export function createRenderer(canvas) {
       ctx.translate(shakeX, shakeY);
       drawSky();
       if (phase === PHASE.TITLE) {
-        drawTitle(menu, pulse);
+        drawTitle(menu, pulse, scene.pointer);
         ctx.restore();
         return;
       }

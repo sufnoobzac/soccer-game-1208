@@ -268,7 +268,10 @@ function handleKickButtons(match, input, dt) {
 export function stepMatch(match, input, aiUpdate, dt = FIXED_DT) {
   if (match.phase === PHASE.KICKOFF) {
     match.kickoffTimer -= dt;
-    if (match.kickoffTimer <= 0) match.phase = PHASE.PLAY;
+    if (match.kickoffTimer <= 0) {
+      match.phase = PHASE.PLAY;
+      setCrowdLevel(0.08, 0.3);
+    }
     return;
   }
 

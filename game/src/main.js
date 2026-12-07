@@ -1,7 +1,7 @@
 import { updateAI } from './ai.js';
 import { isMuted, playMenuJingle, resumeAudio, toggleMute } from './audio.js';
 import { FIXED_DT, MAX_FRAME } from './config.js';
-import { consumeClicks, createInput, isDown, menuPick } from './input.js';
+import { consumeClicks, createInput, isDown, menuPick, pointer } from './input.js';
 import {
   PHASE,
   cycleMenu,
@@ -65,7 +65,7 @@ if (shotName) {
         playMenuJingle();
       }
       handleTitleInput(clicks);
-      renderer.draw({ phase: PHASE.TITLE, menu, match: null, muted: isMuted(), pulse: titlePulse });
+      renderer.draw({ phase: PHASE.TITLE, menu, match: null, muted: isMuted(), pulse: titlePulse, pointer: pointer() });
       requestAnimationFrame(loop);
       return;
     }
