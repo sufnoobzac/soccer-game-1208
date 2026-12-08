@@ -136,6 +136,13 @@ function drawGoalFrame(ctx, lineX, left) {
 }
 
 export function drawBallInNet(ctx, ball) {
+  ctx.strokeStyle = 'rgba(240,245,255,0.55)';
+  ctx.lineWidth = 1.5;
+  for (let i = -3; i <= 3; i += 1) {
+    ctx.beginPath();
+    ctx.ellipse(ball.x - 6, ball.y + i * 8, 10, 6, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   ctx.fillStyle = '#f3efe4';
   ctx.strokeStyle = '#2a2a30';
   ctx.lineWidth = 1.5;

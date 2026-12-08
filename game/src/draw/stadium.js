@@ -84,8 +84,9 @@ function drawFloodlights(ctx, o) {
     [o.x + o.w - 40, o.y + o.h + 10],
   ];
   for (const [lx, ly] of lights) {
-    const rg = ctx.createRadialGradient(lx, ly, 4, lx, ly + (ly < HEIGHT / 2 ? 120 : -80), 280);
-    rg.addColorStop(0, 'rgba(255,230,180,0.22)');
+    const rg = ctx.createRadialGradient(lx, ly, 4, PITCH.x + PITCH.w / 2, PITCH.y + PITCH.h / 2, 420);
+    rg.addColorStop(0, 'rgba(255,230,180,0.28)');
+    rg.addColorStop(0.55, 'rgba(255,210,150,0.08)');
     rg.addColorStop(1, 'rgba(255,200,120,0)');
     ctx.fillStyle = rg;
     ctx.fillRect(o.x, PITCH.y, o.w, PITCH.h);

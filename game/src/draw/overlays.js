@@ -124,10 +124,14 @@ export function drawTitleScreen(ctx, menu, pulse, pointer, menuRects) {
   ctx.fillText('VS', WIDTH / 2, cardY + 100);
 
   const rects = menuRects(menu);
-  for (const r of rects) {
+  const fields = ['mode', 'difficulty', 'minutes'];
+  rects.forEach((r, idx) => {
+    if (r.id === 'start') return;
+    const focused = fields[menu.menuFocus] === r.id;
     const hover = pointer && pointer.x >= r.x && pointer.x <= r.x + r.w && pointer.y >= r.y && pointer.y <= r.y + r.h;
-    ctx.fillStyle = hover ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.38)';
-    ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+    ctx.fillStyle = hover || focused ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.38)';
+    ctx.strokeStyle = focused ? '#7df0dc' : 'rgba(255,255,255,0.28)';
+    ctx.lineWidth = focused ? 2.5 : 1;
     roundRect(ctx, r.x, r.y, r.w, r.h, 6);
     ctx.fill();
     ctx.stroke();
@@ -138,7 +142,8 @@ export function drawTitleScreen(ctx, menu, pulse, pointer, menuRects) {
     ctx.textAlign = 'right';
     ctx.fillStyle = '#7df0dc';
     ctx.fillText(r.value, r.x + r.w - 14, r.y + 24);
-  }
+    ctx.lineWidth = 1;
+  });
   const start = rects.find((r) => r.id === 'start');
   ctx.fillStyle = `rgba(30,200,176,${0.78 + pulse * 0.2})`;
   roundRect(ctx, start.x, start.y, start.w, start.h, 8);
