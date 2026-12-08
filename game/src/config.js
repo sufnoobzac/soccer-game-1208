@@ -82,6 +82,16 @@ export const CHARGE = {
   shotThreshold: 0.32,
 };
 
+export const GAME_TITLE = 'Harbor Flare Five';
+export const GAME_TAGLINE = 'Dusk stadium five-a-side';
+export const AD_BRANDS = ['Nebula Boots', 'Tide Energy', 'Volt Rail', 'Mist Cola', 'Glint Sat', 'Harbor Air'];
+
+export const SHIRT_NUMBERS = [1, 4, 5, 8, 9];
+export const PLAYER_NAMES = {
+  0: ['Rowan Vale', 'Mika Holt', 'Jules Park', 'Eden Shaw', 'Kai Moore'],
+  1: ['Paz Ort', 'Rio Kest', 'Nova Han', 'Iris Long', 'Cleo Venn'],
+};
+
 export const KICKOFF_PAUSE = 0.9;
 export const GOAL_CELEB_TIME = 2.6;
 export const FIXED_DT = 1 / 60;

@@ -1,4 +1,4 @@
-import { FORMATION, PITCH, TEAM, TEAMS } from './config.js';
+import { FORMATION, PITCH, PLAYER_NAMES, SHIRT_NUMBERS, TEAM, TEAMS } from './config.js';
 
 export function spawnPosition(teamId, slot, mirrorAttack = false) {
   const f = FORMATION[slot];
@@ -33,6 +33,9 @@ export function createPlayers(twoPlayer) {
         slideTimer: 0,
         tackleCooldown: 0,
         id: t * 5 + i,
+        number: SHIRT_NUMBERS[i],
+        displayName: PLAYER_NAMES[t][i],
+        celebrate: 0,
       });
     }
   }

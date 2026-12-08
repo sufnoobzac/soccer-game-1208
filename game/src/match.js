@@ -279,6 +279,9 @@ export function stepMatch(match, input, aiUpdate, dt = FIXED_DT) {
     match.goalTimer -= dt;
     updateConfetti(match, dt);
     match.flash = Math.max(0, match.flash - dt * 1.4);
+    for (const p of match.players) {
+      if (p.celebrate > 0) p.celebrate -= dt;
+    }
     if (match.goalTimer <= 0) resetKickoff(match);
     return;
   }
@@ -304,6 +307,7 @@ export function stepMatch(match, input, aiUpdate, dt = FIXED_DT) {
     if (match.clock <= 0) {
       match.clock = 0;
       match.phase = PHASE.FULLTIME;
+      match.manOfTheMatch = pickMotm(match);
       playWhistle();
       setCrowdLevel(0.12, 0.5);
     }
@@ -390,7 +394,22 @@ function scoreGoal(match, team) {
   match.phase = PHASE.GOAL;
   match.goalTimer = GOAL_CELEB_TIME;
   match.flash = 1;
-  match.confetti = spawnConfetti();
+  const elapsed = match.settings.minutes * 60 - match.clock;
+  match.lastGoalMinute = Math.max(1, Math.min(match.settings.minutes, Math.floor(elapsed / 60) + 1));
+  let scorer = null;
+  let best = Infinity;
+  for (const p of match.players) {
+    if (p.team !== team) continue;
+    const d = dist(p.x, p.y, match.ball.x, match.ball.y);
+    if (d < best) {
+      best = d;
+      scorer = p;
+    }
+  }
+  match.goalScorer = scorer;
+  if (scorer) scorer.celebrate = GOAL_CELEB_TIME;
+  const gx = team === TEAM.DUSK ? GOAL.lineRight : GOAL.lineLeft;
+  match.confetti = spawnConfetti(team, gx, PITCH.y + PITCH.h / 2);
   playGoalFanfare();
 }
 
@@ -404,16 +423,18 @@ function pushTrail(match) {
   if (match.trail.length > 14) match.trail.shift();
 }
 
-function spawnConfetti() {
+function spawnConfetti(team, gx, gy) {
+  const hues = team === TEAM.DUSK ? [168, 175, 182] : [8, 14, 22];
   const parts = [];
-  for (let i = 0; i < 80; i += 1) {
+  for (let i = 0; i < 100; i += 1) {
     parts.push({
-      x: PITCH.x + PITCH.w / 2,
-      y: PITCH.y + 80,
-      vx: (Math.random() - 0.5) * 280,
-      vy: Math.random() * -220 - 40,
-      life: 1.6 + Math.random(),
-      hue: Math.random() * 360,
+      x: gx + (Math.random() - 0.5) * 60,
+      y: gy + (Math.random() - 0.5) * 80,
+      vx: (Math.random() - 0.5) * 320,
+      vy: Math.random() * -260 - 60,
+      life: 1.8 + Math.random(),
+      hue: hues[i % hues.length] + Math.random() * 8,
+      team,
     });
   }
   return parts;
@@ -427,6 +448,20 @@ function updateConfetti(match, dt) {
     c.life -= dt;
   }
   match.confetti = match.confetti.filter((c) => c.life > 0);
+}
+
+function pickMotm(match) {
+  let best = match.players[0];
+  let score = -1;
+  for (const p of match.players) {
+    const shotBonus = p.team === TEAM.DUSK ? match.shots[0] * 0.1 : match.shots[1] * 0.1;
+    const s = (p.team === TEAM.DUSK ? match.score[0] : match.score[1]) + shotBonus + (p.role === 'fwd' ? 2 : 0);
+    if (s > score) {
+      score = s;
+      best = p;
+    }
+  }
+  return best;
 }
 
 export function possessionPct(match) {
