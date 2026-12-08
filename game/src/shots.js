@@ -18,34 +18,41 @@ export function stageShot(name) {
   const duskFwd = match.players[4];
   const duskCtrl = match.players[3];
   duskCtrl.controlled = true;
+  match.players[0].controlled = false;
 
   if (name === 'play') {
     match.phase = PHASE.PLAY;
     match.score = [1, 1];
     match.clock = 67;
     match.shots = [5, 4];
-    match.chargeP1 = 0.72;
+    match.shotsOnTarget = [3, 2];
+    match.passes = [24, 21];
+    match.tackles = [6, 5];
+    match.chargeP1 = 0.78;
     scatterMotion(match);
     duskCtrl.x = 720;
     duskCtrl.y = 300;
     duskCtrl.angle = 0.25;
-    duskCtrl.vx = 40;
-    duskCtrl.vy = -10;
-    match.ball.x = 780;
-    match.ball.y = 280;
-    match.ball.vx = 360;
-    match.ball.vy = 55;
-    match.ball.z = 0.42;
-    match.ball.vz = 0.1;
+    duskCtrl.vx = 55;
+    duskCtrl.vy = -12;
+    match.ball.x = 790;
+    match.ball.y = 285;
+    match.ball.vx = 380;
+    match.ball.vy = 48;
+    match.ball.z = 0.48;
+    match.ball.vz = 0.08;
     match.trail = [];
-    for (let i = 0; i < 12; i += 1) {
+    for (let i = 0; i < 14; i += 1) {
       match.trail.push({
-        x: match.ball.x - i * 16,
-        y: match.ball.y - i * 6,
-        z: match.ball.z * (1 - i * 0.05),
+        x: match.ball.x - i * 18,
+        y: match.ball.y - i * 5,
+        z: match.ball.z * (1 - i * 0.04),
       });
     }
-    match.camShake = 0.12;
+    match.camX = 740;
+    match.camY = 310;
+    match.camZoom = 1.24;
+    match.camShake = 0.14;
     return { phase: PHASE.PLAY, menu, match, pulse: 0, muted: false };
   }
 
@@ -59,31 +66,24 @@ export function stageShot(name) {
     match.flash = 0.85;
     match.lastGoalMinute = 2;
     match.goalScorer = duskFwd;
-    duskFwd.celebrate = 1.5;
-    duskFwd.x = GOAL.lineRight - 55;
-    duskFwd.y = cy - 35;
-    duskFwd.angle = -0.6;
+    duskFwd.celebrate = 1.8;
+    duskFwd.controlled = false;
+    duskCtrl.controlled = false;
+    duskFwd.x = GOAL.lineRight - 48;
+    duskFwd.y = cy - 28;
+    duskFwd.angle = -0.8;
     duskFwd.vx = 0;
     duskFwd.vy = 0;
-    match.ball.x = GOAL.lineRight + 14;
-    match.ball.y = cy + 18;
+    match.ball.x = GOAL.lineRight + 12;
+    match.ball.y = cy + 14;
     match.ball.vx = 0;
     match.ball.vy = 0;
     match.ball.z = 0;
+    match.camX = GOAL.lineRight - 120;
+    match.camY = cy;
+    match.camZoom = 1.24;
     scatterDefenders(match);
-    match.confetti = [];
-    const hues = [168, 174, 180];
-    for (let i = 0; i < 90; i += 1) {
-      match.confetti.push({
-        x: GOAL.lineRight + (Math.random() - 0.5) * 80,
-        y: cy + (Math.random() - 0.5) * 90,
-        vx: (Math.random() - 0.5) * 260,
-        vy: -60 - Math.random() * 200,
-        life: 1.6 + Math.random(),
-        hue: hues[i % hues.length] + Math.random() * 6,
-        team: TEAM.DUSK,
-      });
-    }
+    match.confetti = spawnShotConfetti(TEAM.DUSK);
     return { phase: PHASE.GOAL, menu, match, pulse: 0, muted: false };
   }
 
@@ -92,13 +92,41 @@ export function stageShot(name) {
     match.clock = 0;
     match.score = [3, 2];
     match.shots = [8, 6];
+    match.shotsOnTarget = [5, 4];
+    match.passes = [41, 36];
+    match.tackles = [9, 11];
     match.possession = [126, 94];
     match.manOfTheMatch = duskFwd;
+    match.camX = PITCH.x + PITCH.w / 2;
+    match.camY = PITCH.y + PITCH.h / 2;
+    match.camZoom = 1;
     scatterMotion(match);
     return { phase: PHASE.FULLTIME, menu, match, pulse: 0, muted: false };
   }
 
   return stageShot('title');
+}
+
+function spawnShotConfetti(team) {
+  const hues = team === TEAM.DUSK ? [168, 174, 180, 42, 280] : [8, 14, 20, 350, 45];
+  const parts = [];
+  for (let i = 0; i < 130; i += 1) {
+    parts.push({
+      x: Math.random() * 1280,
+      y: Math.random() * 720,
+      vx: (Math.random() - 0.5) * 360,
+      vy: (Math.random() - 0.5) * 200,
+      life: 2,
+      hue: hues[i % hues.length],
+      rot: Math.random() * Math.PI,
+      vr: (Math.random() - 0.5) * 6,
+      kind: i % 2 === 0 ? 'ribbon' : 'square',
+      w: 5 + Math.random() * 4,
+      h: 10 + Math.random() * 8,
+      team,
+    });
+  }
+  return parts;
 }
 
 function scatterMotion(match) {
@@ -112,7 +140,9 @@ function scatterMotion(match) {
     p.vx = pts[i][2];
     p.vy = pts[i][3];
     p.angle = Math.atan2(pts[i][3], pts[i][2] || 0.01);
+    p.controlled = false;
   });
+  match.players[3].controlled = true;
 }
 
 function scatterDefenders(match) {

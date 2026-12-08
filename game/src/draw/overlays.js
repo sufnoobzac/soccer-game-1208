@@ -1,6 +1,6 @@
 import { GAME_TAGLINE, GAME_TITLE, HEIGHT, TEAM, TEAMS, WIDTH } from '../config.js';
 import { PHASE, possessionPct } from '../match.js';
-import { drawCrest } from './crest.js';
+import { drawCrest, drawCrestDetailed } from './crest.js';
 import { teamMeta } from '../teams.js';
 
 export function drawHud(ctx, match, muted) {
@@ -55,10 +55,28 @@ function drawSpeaker(ctx, x, y, muted) {
   ctx.lineWidth = 1;
 }
 
+function drawConfettiPieces(ctx, confetti) {
+  for (const c of confetti ?? []) {
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.rotate(c.rot ?? 0);
+    ctx.fillStyle = `hsl(${c.hue}, 86%, 56%)`;
+    if (c.kind === 'ribbon') {
+      ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+      ctx.fillStyle = `hsl(${(c.hue + 40) % 360}, 80%, 62%)`;
+      ctx.fillRect(-c.w / 4, -c.h / 2, c.w / 2, c.h);
+    } else {
+      ctx.fillRect(-3, -5, 6, 10);
+    }
+    ctx.restore();
+  }
+}
+
 export function drawGoalCelebration(ctx, match) {
   if (match.phase !== PHASE.GOAL && match.flash <= 0) return;
+  drawConfettiPieces(ctx, match.confetti);
   if (match.flash > 0) {
-    ctx.fillStyle = `rgba(255,235,200,${match.flash * 0.38})`;
+    ctx.fillStyle = `rgba(255,235,200,${match.flash * 0.32})`;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
   }
   if (match.phase !== PHASE.GOAL) return;
@@ -66,53 +84,53 @@ export function drawGoalCelebration(ctx, match) {
   const team = teamMeta(match.goalTeam);
   const min = match.lastGoalMinute ?? 1;
   const name = scorer?.displayName ?? team.short;
-  ctx.fillStyle = 'rgba(8,10,20,0.55)';
-  roundRect(ctx, WIDTH / 2 - 320, 56, 640, 110, 14);
+  const bannerY = Math.round(HEIGHT * 0.62);
+  ctx.fillStyle = 'rgba(8,10,20,0.72)';
+  roundRect(ctx, WIDTH / 2 - 340, bannerY - 58, 680, 120, 16);
   ctx.fill();
   ctx.strokeStyle = team.primary;
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 5;
   ctx.stroke();
   ctx.fillStyle = '#fff9ef';
-  ctx.font = 'bold 64px system-ui, sans-serif';
+  ctx.font = 'bold 72px system-ui, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('GOAL!', WIDTH / 2, 108);
-  ctx.font = '600 22px system-ui, sans-serif';
+  ctx.fillText('GOAL!', WIDTH / 2, bannerY);
+  ctx.font = '600 24px system-ui, sans-serif';
   ctx.fillStyle = team.accent;
-  ctx.fillText(`${name} · ${team.name} · ${min}'`, WIDTH / 2, 142);
-  for (const c of match.confetti) {
-    ctx.fillStyle = `hsl(${c.hue}, 82%, 58%)`;
-    ctx.fillRect(c.x, c.y, 6, 10);
-  }
+  ctx.fillText(`${name}  ·  ${team.short}  ·  ${min}'`, WIDTH / 2, bannerY + 38);
 }
 
-export function drawTitleScreen(ctx, menu, pulse, pointer, menuRects) {
-  ctx.fillStyle = '#0c1018';
+export function drawTitleScreen(ctx, menu, pulse, pointer, menuRects, backdrop) {
+  ctx.fillStyle = '#080a10';
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
-  const rg = ctx.createRadialGradient(WIDTH / 2, 200, 30, WIDTH / 2, 200, 500);
-  rg.addColorStop(0, 'rgba(30,200,176,0.2)');
-  rg.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = rg;
-  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  if (backdrop) {
+    ctx.save();
+    ctx.filter = 'blur(2px) brightness(0.42) saturate(1.1)';
+    backdrop(ctx, performance.now() / 1000);
+    ctx.restore();
+    ctx.fillStyle = 'rgba(8,10,18,0.55)';
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  }
 
   ctx.fillStyle = '#e8f0ff';
-  ctx.font = 'bold 44px system-ui, sans-serif';
+  ctx.font = 'bold 48px system-ui, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(GAME_TITLE, WIDTH / 2, 72);
+  ctx.fillText(GAME_TITLE, WIDTH / 2, 62);
   ctx.font = '600 18px system-ui, sans-serif';
   ctx.fillStyle = '#9bb0d8';
-  ctx.fillText(GAME_TAGLINE, WIDTH / 2, 100);
+  ctx.fillText(GAME_TAGLINE, WIDTH / 2, 88);
 
-  const cardY = 130;
-  const cardH = 200;
-  ctx.fillStyle = 'rgba(12,18,32,0.88)';
-  roundRect(ctx, 180, cardY, WIDTH - 360, cardH, 16);
+  const cardY = 118;
+  const cardH = 210;
+  ctx.fillStyle = 'rgba(12,18,32,0.9)';
+  roundRect(ctx, 160, cardY, WIDTH - 320, cardH, 18);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.2)';
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  drawCrest(ctx, 290, cardY + 90, TEAM.DUSK, 44);
-  drawCrest(ctx, WIDTH - 290, cardY + 90, TEAM.EMBER, 44);
+  drawCrestDetailed(ctx, 280, cardY + 92, TEAM.DUSK, 48, true);
+  drawCrestDetailed(ctx, WIDTH - 280, cardY + 92, TEAM.EMBER, 48, true);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#dffef7';
   ctx.font = 'bold 22px system-ui, sans-serif';
@@ -160,40 +178,63 @@ export function drawTitleScreen(ctx, menu, pulse, pointer, menuRects) {
 }
 
 export function drawFulltimeCard(ctx, match) {
-  ctx.fillStyle = 'rgba(4,6,14,0.55)';
+  ctx.fillStyle = 'rgba(4,6,14,0.42)';
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
   const [p0, p1] = possessionPct(match);
   const motm = match.manOfTheMatch ?? match.players[4];
-  const card = { x: 220, y: 120, w: WIDTH - 440, h: HEIGHT - 220 };
-  ctx.fillStyle = 'rgba(14,18,30,0.94)';
-  roundRect(ctx, card.x, card.y, card.w, card.h, 18);
+  const card = { x: 300, y: 168, w: WIDTH - 600, h: 340 };
+  ctx.fillStyle = 'rgba(14,18,30,0.93)';
+  roundRect(ctx, card.x, card.y, card.w, card.h, 16);
   ctx.fill();
   ctx.strokeStyle = '#5fe0d0';
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 2;
   ctx.stroke();
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f5f8ff';
-  ctx.font = 'bold 38px system-ui, sans-serif';
-  ctx.fillText('Full time', WIDTH / 2, card.y + 52);
-  drawCrest(ctx, WIDTH / 2 - 140, card.y + 110, TEAM.DUSK, 30);
-  drawCrest(ctx, WIDTH / 2 + 140, card.y + 110, TEAM.EMBER, 30);
-  ctx.font = 'bold 54px system-ui, sans-serif';
-  ctx.fillText(`${match.score[0]} – ${match.score[1]}`, WIDTH / 2, card.y + 118);
+  ctx.font = 'bold 32px system-ui, sans-serif';
+  ctx.fillText('Full time', WIDTH / 2, card.y + 40);
+  drawCrest(ctx, WIDTH / 2 - 110, card.y + 88, TEAM.DUSK, 26);
+  drawCrest(ctx, WIDTH / 2 + 110, card.y + 88, TEAM.EMBER, 26);
+  ctx.font = 'bold 46px system-ui, sans-serif';
+  ctx.fillText(`${match.score[0]} – ${match.score[1]}`, WIDTH / 2, card.y + 98);
 
-  drawStatRow(ctx, card.y + 170, `Shots — ${TEAMS[0].short}`, match.shots[0], ` ${TEAMS[1].short} `, match.shots[1]);
-  drawPossessionBars(ctx, card.y + 230, p0, p1);
+  const d = TEAMS[0];
+  const e = TEAMS[1];
+  let y = card.y + 138;
+  drawTeamStatLine(ctx, y, 'Shots', match.shots[0], match.shots[1], d.primary, e.primary);
+  y += 32;
+  drawTeamStatLine(ctx, y, 'On target', match.shotsOnTarget[0], match.shotsOnTarget[1], d.primary, e.primary);
+  y += 32;
+  drawTeamStatLine(ctx, y, 'Passes', match.passes[0], match.passes[1], d.primary, e.primary);
+  y += 32;
+  drawTeamStatLine(ctx, y, 'Tackles', match.tackles[0], match.tackles[1], d.primary, e.primary);
+  y += 38;
+  drawPossessionBars(ctx, y, p0, p1);
+  y += 36;
   ctx.fillStyle = '#c8d8ff';
-  ctx.font = '600 20px system-ui, sans-serif';
-  ctx.fillText('Man of the match', WIDTH / 2, card.y + 310);
-  ctx.fillStyle = '#fff';
-  ctx.font = 'bold 26px system-ui, sans-serif';
+  ctx.font = '600 17px system-ui, sans-serif';
+  ctx.fillText('Man of the match', WIDTH / 2, y);
   const mt = teamMeta(motm.team);
+  ctx.font = 'bold 22px system-ui, sans-serif';
   ctx.fillStyle = mt.primary;
-  ctx.fillText(`${motm.displayName}  #${motm.number}  (${mt.short})`, WIDTH / 2, card.y + 348);
+  ctx.fillText(`${motm.displayName}  #${motm.number}`, WIDTH / 2, y + 28);
   ctx.fillStyle = '#7df0dc';
+  ctx.font = '14px system-ui, sans-serif';
+  ctx.fillText('Enter or click to return to menu', WIDTH / 2, card.y + card.h - 22);
+}
+
+function drawTeamStatLine(ctx, y, label, v0, v1, c0, c1) {
   ctx.font = '16px system-ui, sans-serif';
-  ctx.fillText('Enter or click to return to menu', WIDTH / 2, card.y + card.h - 36);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#9aaccf';
+  ctx.fillText(label, WIDTH / 2 - 200, y);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = c0;
+  ctx.fillText(String(v0), WIDTH / 2 - 20, y);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = c1;
+  ctx.fillText(String(v1), WIDTH / 2 + 20, y);
 }
 
 function drawStatRow(ctx, y, lLabel, lVal, mid, rVal) {

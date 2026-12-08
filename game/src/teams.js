@@ -19,7 +19,7 @@ export function spawnPosition(teamId, slot, mirrorAttack = false) {
   };
 }
 
-export function createPlayers(twoPlayer) {
+export function createPlayers(twoPlayer, aiVsAi = false) {
   const players = [];
   for (let t = 0; t < 2; t += 1) {
     for (let i = 0; i < 5; i += 1) {
@@ -39,8 +39,10 @@ export function createPlayers(twoPlayer) {
       });
     }
   }
-  players[0].controlled = true;
-  if (twoPlayer) players[5].controlled = true;
+  if (!aiVsAi) {
+    players[0].controlled = true;
+    if (twoPlayer) players[5].controlled = true;
+  }
   return players;
 }
 

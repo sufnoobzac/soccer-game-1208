@@ -7,6 +7,7 @@ let crowdGain = null;
 let muted = false;
 
 function ensure() {
+  if (typeof window === 'undefined') return null;
   if (ctx) return ctx;
   const AC = window.AudioContext ?? window.webkitAudioContext;
   ctx = new AC();
@@ -34,8 +35,8 @@ function ensure() {
 }
 
 export function resumeAudio() {
-  ensure();
-  if (ctx.state === 'suspended') ctx.resume();
+  const c = ensure();
+  if (c?.state === 'suspended') c.resume();
 }
 
 export function setMuted(m) {
@@ -55,6 +56,7 @@ export function isMuted() {
 function tone(freq, dur, type = 'square', gain = 0.15, slide = 0) {
   if (muted) return;
   const c = ensure();
+  if (!c) return;
   const o = c.createOscillator();
   const g = c.createGain();
   o.type = type;
@@ -95,7 +97,7 @@ export function playMenuBlip() {
 }
 
 export function setCrowdLevel(level, ramp = 0.15) {
-  ensure();
+  if (!ensure()) return;
   const g = crowdGain.gain;
   const t = ctx.currentTime;
   g.cancelScheduledValues(t);

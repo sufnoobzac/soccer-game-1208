@@ -12,6 +12,7 @@ import {
   TEAM,
 } from './config.js';
 import { kickBall, resetAIKick } from './ai.js';
+import { recordKick } from './stats.js';
 import { playGoalFanfare, playKick, playPass, playWhistle, resumeAudio, setCrowdLevel } from './audio.js';
 import { clamp, dist, norm } from './math.js';
 import { createPlayers, spawnPosition } from './teams.js';
@@ -35,16 +36,26 @@ export function createMenuState() {
 }
 
 export function createMatch(settings) {
-  const players = createPlayers(settings.twoPlayer);
+  const players = createPlayers(settings.twoPlayer, settings.aiVsAi);
+  const cx = PITCH.x + PITCH.w / 2;
+  const cy = PITCH.y + PITCH.h / 2;
   return {
     settings,
     phase: PHASE.KICKOFF,
     players,
-    ball: { x: PITCH.x + PITCH.w / 2, y: PITCH.y + PITCH.h / 2, vx: 0, vy: 0, z: 0, vz: 0 },
+    ball: { x: cx, y: cy, vx: 0, vy: 0, z: 0, vz: 0 },
     score: [0, 0],
     clock: settings.minutes * 60,
     possession: [0, 0],
     shots: [0, 0],
+    shotsOnTarget: [0, 0],
+    passes: [0, 0],
+    tackles: [0, 0],
+    camX: cx,
+    camY: cy,
+    camZoom: 1,
+    idleBall: 0,
+    goalCooldown: 0,
     lastTouchTeam: -1,
     possessionTeam: -1,
     kickoffTimer: KICKOFF_PAUSE,
@@ -68,6 +79,7 @@ export function defaultSettings(menu) {
     twoPlayer: menu.mode === '2p',
     difficulty: menu.difficulty,
     minutes: menu.minutes,
+    aiVsAi: Boolean(menu.aiVsAi),
   };
 }
 
@@ -186,7 +198,7 @@ export function updatePlayerControl(match, input, dt) {
       match.switchCooldown = 0.35;
     } else {
       const c = controlledOnTeam(players, TEAM.DUSK);
-      if (c) doSlide(c, ball);
+      if (c) doSlide(match, c, ball);
     }
   }
 
@@ -207,19 +219,20 @@ export function updatePlayerControl(match, input, dt) {
       match.switchCooldown = 0.35;
     } else {
       const c = controlledOnTeam(players, TEAM.EMBER);
-      if (c) doSlide(c, ball);
+      if (c) doSlide(match, c, ball);
     }
   }
 
   handleKickButtons(match, input, dt);
 }
 
-function doSlide(p, ball) {
+function doSlide(match, p, ball) {
   if (p.slideTimer > 0) return;
   p.slideTimer = PLAYER.slideDuration;
   const [nx, ny] = norm(ball.x - p.x, ball.y - p.y);
   p.vx += nx * PLAYER.slideBoost;
   p.vy += ny * PLAYER.slideBoost;
+  match.tackles[p.team] += 1;
 }
 
 function handleKickButtons(match, input, dt) {
@@ -240,8 +253,8 @@ function handleKickButtons(match, input, dt) {
       kickBall(match, shot ? fx || nx : nx, shot ? fy || ny : ny, speed);
       match.lastTouchTeam = team;
       match.possessionTeam = team;
+      recordKick(match, team, shot, nx, ny);
       if (shot) {
-        match.shots[team] += 1;
         match.camShake = 0.25 + power * 0.35;
         match.ball.vz = 0.35 + power * 0.5;
         playKick(power);
@@ -291,19 +304,23 @@ export function stepMatch(match, input, aiUpdate, dt = FIXED_DT) {
   if (match.phase === PHASE.PLAY) {
     match.clock -= dt;
     updatePlayerControl(match, input, dt);
-    for (const p of match.players) {
-      if (p.controlled || (match.settings.twoPlayer && p.team === TEAM.EMBER && p.controlled)) continue;
-      p.vx *= 0.94;
-      p.vy *= 0.94;
+    if (!match.settings.aiVsAi) {
+      for (const p of match.players) {
+        if (p.controlled || (match.settings.twoPlayer && p.team === TEAM.EMBER && p.controlled)) continue;
+        p.vx *= 0.94;
+        p.vy *= 0.94;
+      }
     }
     aiUpdate(match, dt);
     integratePlayers(match.players, dt);
     integrateBall(match, dt);
     collideBallPlayers(match);
-    checkGoals(match);
+    if (match.goalCooldown > 0) match.goalCooldown -= dt;
+    else checkGoals(match);
     updatePossession(match, dt);
     pushTrail(match);
     match.camShake = Math.max(0, match.camShake - dt * 1.5);
+    antiStuck(match, dt);
     if (match.clock <= 0) {
       match.clock = 0;
       match.phase = PHASE.FULLTIME;
@@ -346,11 +363,15 @@ function integrateBall(match, dt) {
     b.y = PITCH.y + PITCH.h - BALL.radius;
     b.vy *= -0.65;
   }
-  if (b.x < PITCH.x + BALL.radius) {
+  const cy = PITCH.y + PITCH.h / 2;
+  const half = GOAL.mouth / 2 + BALL.radius;
+  const inLeftMouth = Math.abs(b.y - cy) < half;
+  const inRightMouth = inLeftMouth;
+  if (b.x < PITCH.x + BALL.radius && !inLeftMouth) {
     b.x = PITCH.x + BALL.radius;
     b.vx *= -0.55;
   }
-  if (b.x > PITCH.x + PITCH.w - BALL.radius) {
+  if (b.x > PITCH.x + PITCH.w - BALL.radius && !inRightMouth) {
     b.x = PITCH.x + PITCH.w - BALL.radius;
     b.vx *= -0.55;
   }
@@ -389,6 +410,8 @@ function checkGoals(match) {
 }
 
 function scoreGoal(match, team) {
+  if (match.goalCooldown > 0) return;
+  match.goalCooldown = 0.15;
   match.score[team] += 1;
   match.goalTeam = team;
   match.phase = PHASE.GOAL;
@@ -424,27 +447,47 @@ function pushTrail(match) {
 }
 
 function spawnConfetti(team, gx, gy) {
-  const hues = team === TEAM.DUSK ? [168, 175, 182] : [8, 14, 22];
+  const hues = team === TEAM.DUSK
+    ? [168, 174, 180, 42, 280]
+    : [8, 14, 20, 350, 45];
   const parts = [];
-  for (let i = 0; i < 100; i += 1) {
+  for (let i = 0; i < 140; i += 1) {
     parts.push({
-      x: gx + (Math.random() - 0.5) * 60,
-      y: gy + (Math.random() - 0.5) * 80,
-      vx: (Math.random() - 0.5) * 320,
-      vy: Math.random() * -260 - 60,
-      life: 1.8 + Math.random(),
-      hue: hues[i % hues.length] + Math.random() * 8,
+      x: Math.random() * 1280,
+      y: Math.random() * 420 - 80,
+      vx: (Math.random() - 0.5) * 380,
+      vy: Math.random() * 180 + 40,
+      life: 2 + Math.random() * 1.2,
+      hue: hues[i % hues.length] + Math.random() * 10,
+      rot: Math.random() * Math.PI,
+      vr: (Math.random() - 0.5) * 8,
+      kind: i % 3 === 0 ? 'ribbon' : 'square',
+      w: 4 + Math.random() * 5,
+      h: 8 + Math.random() * 10,
       team,
     });
   }
   return parts;
 }
 
+function antiStuck(match, dt) {
+  const speed = Math.hypot(match.ball.vx, match.ball.vy);
+  if (speed < 12) match.idleBall += dt;
+  else match.idleBall = 0;
+  if (match.idleBall > 2.2) {
+    match.idleBall = 0;
+    match.ball.vx += (Math.random() - 0.5) * 120;
+    match.ball.vy += (Math.random() - 0.5) * 120;
+  }
+}
+
 function updateConfetti(match, dt) {
   for (const c of match.confetti) {
     c.x += c.vx * dt;
     c.y += c.vy * dt;
-    c.vy += 320 * dt;
+    c.vy += 220 * dt;
+    c.vx *= 0.99;
+    c.rot += c.vr * dt;
     c.life -= dt;
   }
   match.confetti = match.confetti.filter((c) => c.life > 0);
@@ -470,7 +513,7 @@ export function possessionPct(match) {
 }
 
 export function startFromMenu(menu) {
-  resumeAudio();
+  if (!menu.aiVsAi) resumeAudio();
   const settings = defaultSettings(menu);
   return createMatch(settings);
 }

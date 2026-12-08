@@ -57,8 +57,11 @@ export const DIFFICULTY = {
 
 export const MATCH_MINUTES = [1, 2, 3];
 
+/** Visual scale for sprites (thumbnails); collision uses radius below. */
+export const SPRITE_SCALE = 1.52;
+
 export const PLAYER = {
-  radius: 16,
+  radius: 17,
   maxSpeed: 210,
   accel: 680,
   friction: 0.86,
@@ -68,7 +71,7 @@ export const PLAYER = {
 };
 
 export const BALL = {
-  radius: 9,
+  radius: 11,
   friction: 0.985,
   maxSpeed: 520,
   passSpeed: 300,

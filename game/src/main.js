@@ -14,6 +14,7 @@ import { stageShot } from './shots.js';
 
 const params = new URLSearchParams(window.location.search);
 const shotName = params.get('shot');
+const simMode = params.get('sim');
 
 const canvas = document.getElementById('game');
 const status = document.getElementById('status');
@@ -40,7 +41,48 @@ function runShot(name) {
   requestAnimationFrame(paint);
 }
 
-if (shotName) {
+const noopInput = {
+  isDown: () => false,
+  moveVectorP1: () => [0, 0],
+  moveVectorP2: () => [0, 0],
+  consumeClicks: () => [],
+};
+
+if (simMode === 'aivai') {
+  match = startFromMenu({
+    mode: '1p',
+    difficulty: 'normal',
+    minutes: 1,
+    menuFocus: 0,
+    titlePulse: 0,
+    aiVsAi: true,
+  });
+  screen = match.phase;
+  let steps = 0;
+  const maxSteps = 60 * 60 * 75;
+  const startScore = match.score[0] + match.score[1];
+  function simTick() {
+    for (let i = 0; i < 4; i += 1) {
+      stepMatch(match, noopInput, updateAI, FIXED_DT);
+      steps += 1;
+    }
+    if (match.phase === PHASE.FULLTIME || steps >= maxSteps) {
+      const report = {
+        ok: match.phase === PHASE.FULLTIME,
+        phase: match.phase,
+        score: [...match.score],
+        totalGoals: match.score[0] + match.score[1],
+        steps,
+        stuck: steps >= maxSteps,
+      };
+      window.__simReport = report;
+      document.title = `SIM:${JSON.stringify(report)}`;
+      return;
+    }
+    setTimeout(simTick, 0);
+  }
+  simTick();
+} else if (shotName) {
   runShot(shotName);
 } else {
   let accum = 0;
