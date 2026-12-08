@@ -30,10 +30,30 @@ let titleEnterWas = false;
 let fullEnterWas = false;
 
 function runShot(name) {
-  const scene = stageShot(name);
+  window.__shotErrors = window.__shotErrors ?? [];
+  const recordShotError = (msg) => {
+    window.__shotErrors.push(String(msg));
+  };
+  window.addEventListener('error', (ev) => recordShotError(ev.message || ev.error));
+  window.addEventListener('unhandledrejection', (ev) => recordShotError(ev.reason));
+
+  let scene;
+  try {
+    scene = stageShot(name);
+  } catch (err) {
+    recordShotError(err);
+    window.__shotReady = true;
+    return;
+  }
   let painted = 0;
   function paint() {
-    renderer.draw({ ...scene, muted: isMuted() });
+    try {
+      renderer.draw({ ...scene, muted: isMuted() });
+    } catch (err) {
+      recordShotError(err);
+      window.__shotReady = true;
+      return;
+    }
     painted += 1;
     if (painted < 2) requestAnimationFrame(paint);
     else window.__shotReady = true;

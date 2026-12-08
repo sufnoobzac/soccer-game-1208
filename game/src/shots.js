@@ -148,13 +148,12 @@ function scatterMotion(match) {
 }
 
 function stageGoalScenePlayers(match, scorer, cy) {
-  const duskOthers = match.players.filter((p) => p !== scorer);
+  const duskOthers = match.players.filter((p) => p.team === TEAM.DUSK && p !== scorer);
   const spots = [
     [520, cy - 90],
     [470, cy + 55],
     [580, cy + 70],
     [430, cy - 20],
-    [500, cy + 25],
   ];
   duskOthers.forEach((p, i) => {
     p.x = spots[i][0];
