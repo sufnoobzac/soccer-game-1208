@@ -44,6 +44,6 @@ for (const { name, file } of shots) {
   }
   const c = spawnSync('ffmpeg', ['-y', '-i', png, '-q:v', '4', dest], { timeout: 30_000, stdio: 'ignore' });
   if (c.status !== 0) process.exit(1);
-  spawnSync('rm', ['-f', png]);
+  spawnSync('rm', ['-f', png, `${dest}.png`]);
   console.log('wrote', dest);
 }

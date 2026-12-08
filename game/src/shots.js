@@ -1,3 +1,4 @@
+import { clampCameraPoint } from './camera.js';
 import { GOAL, PITCH, TEAM } from './config.js';
 import { PHASE, createMatch, createMenuState, defaultSettings } from './match.js';
 
@@ -49,9 +50,10 @@ export function stageShot(name) {
         z: match.ball.z * (1 - i * 0.04),
       });
     }
-    match.camX = 740;
-    match.camY = 310;
     match.camZoom = 1.24;
+    const playCam = clampCameraPoint(740, 310, match.camZoom);
+    match.camX = playCam.x;
+    match.camY = playCam.y;
     match.camShake = 0.14;
     return { phase: PHASE.PLAY, menu, match, pulse: 0, muted: false };
   }
@@ -69,20 +71,20 @@ export function stageShot(name) {
     duskFwd.celebrate = 1.8;
     duskFwd.controlled = false;
     duskCtrl.controlled = false;
-    duskFwd.x = GOAL.lineRight - 48;
-    duskFwd.y = cy - 28;
-    duskFwd.angle = -0.8;
+    duskFwd.x = GOAL.lineRight - 92;
+    duskFwd.y = cy - 38;
+    duskFwd.angle = -0.75;
     duskFwd.vx = 0;
     duskFwd.vy = 0;
-    match.ball.x = GOAL.lineRight + 12;
-    match.ball.y = cy + 14;
+    match.ball.x = GOAL.lineRight - 24;
+    match.ball.y = cy + 6;
     match.ball.vx = 0;
     match.ball.vy = 0;
     match.ball.z = 0;
-    match.camX = GOAL.lineRight - 120;
-    match.camY = cy;
     match.camZoom = 1.24;
-    scatterDefenders(match);
+    match.camX = clampCameraPoint(PITCH.x + PITCH.w * 0.52, cy, match.camZoom).x;
+    match.camY = cy;
+    stageGoalScenePlayers(match, duskFwd, cy);
     match.confetti = spawnShotConfetti(TEAM.DUSK);
     return { phase: PHASE.GOAL, menu, match, pulse: 0, muted: false };
   }
@@ -145,22 +147,36 @@ function scatterMotion(match) {
   match.players[3].controlled = true;
 }
 
-function scatterDefenders(match) {
-  const cy = PITCH.y + PITCH.h / 2;
+function stageGoalScenePlayers(match, scorer, cy) {
+  const duskOthers = match.players.filter((p) => p !== scorer);
+  const spots = [
+    [520, cy - 90],
+    [470, cy + 55],
+    [580, cy + 70],
+    [430, cy - 20],
+    [500, cy + 25],
+  ];
+  duskOthers.forEach((p, i) => {
+    p.x = spots[i][0];
+    p.y = spots[i][1];
+    p.vx = 0;
+    p.vy = 0;
+    p.controlled = false;
+  });
   const ember = match.players.slice(5, 10);
-  const poses = [
-    [980, cy, 0, 0],
-    [900, cy - 70, -20, 5],
-    [900, cy + 70, -15, -8],
-    [1050, cy - 30, -30, 0],
-    [GOAL.lineRight - 18, cy, 0, 0],
+  const epos = [
+    [920, cy - 80, 0, 0],
+    [850, cy + 75, 0, 0],
+    [1000, cy + 60, 0, 0],
+    [950, cy - 20, 0, 0],
+    [GOAL.lineRight - 40, cy + 72, 0, 0],
   ];
   ember.forEach((p, i) => {
-    p.x = poses[i][0];
-    p.y = poses[i][1];
-    p.vx = poses[i][2];
-    p.vy = poses[i][3];
+    p.x = epos[i][0];
+    p.y = epos[i][1];
+    p.vx = epos[i][2];
+    p.vy = epos[i][3];
+    p.controlled = false;
   });
-  match.players[0].x = 520;
-  match.players[0].y = cy;
+  scorer.controlled = false;
 }

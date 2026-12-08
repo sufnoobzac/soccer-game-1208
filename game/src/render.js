@@ -49,7 +49,6 @@ export function createRenderer(canvas) {
 
       if (phase === PHASE.TITLE) {
         drawTitleScreen(ctx, menu, pulse ?? 0, scene.pointer, menuRects, pitchBackdrop);
-        drawTitleDecor(ctx, animT, drawPlayerSprite);
         ctx.restore();
         return;
       }
@@ -88,44 +87,6 @@ export function createRenderer(canvas) {
       ctx.restore();
     },
   };
-}
-
-function drawTitleDecor(ctx, animT, drawPlayerSprite) {
-  const fake = {
-    id: 99,
-    team: TEAM.DUSK,
-    role: 'fwd',
-    x: 520,
-    y: 480,
-    vx: 30,
-    vy: 10,
-    angle: 0.3,
-    number: 9,
-    displayName: 'Kai Moore',
-    celebrate: 0,
-  };
-  const fake2 = {
-    id: 98,
-    team: TEAM.EMBER,
-    role: 'mid',
-    x: 760,
-    y: 500,
-    vx: -20,
-    vy: 8,
-    angle: 2.8,
-    number: 8,
-    displayName: 'Iris Long',
-    celebrate: 0,
-  };
-  ctx.save();
-  ctx.globalAlpha = 0.75;
-  drawPlayerSprite(ctx, fake, animT, false, PHASE.TITLE);
-  drawPlayerSprite(ctx, fake2, animT, false, PHASE.TITLE);
-  ctx.fillStyle = '#f6f2e8';
-  ctx.beginPath();
-  ctx.arc(640, 460, 10, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
 }
 
 export { menuRects };

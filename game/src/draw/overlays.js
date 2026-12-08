@@ -1,6 +1,7 @@
 import { GAME_TAGLINE, GAME_TITLE, HEIGHT, TEAM, TEAMS, WIDTH } from '../config.js';
 import { PHASE, possessionPct } from '../match.js';
 import { drawCrest, drawCrestDetailed } from './crest.js';
+import { drawPlayerSprite } from './players.js';
 import { teamMeta } from '../teams.js';
 
 export function drawHud(ctx, match, muted) {
@@ -140,6 +141,7 @@ export function drawTitleScreen(ctx, menu, pulse, pointer, menuRects, backdrop) 
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 36px system-ui, sans-serif';
   ctx.fillText('VS', WIDTH / 2, cardY + 100);
+  drawTitleCardDecor(ctx, cardY, performance.now() / 1000);
 
   const rects = menuRects(menu);
   const fields = ['mode', 'difficulty', 'minutes'];
@@ -177,12 +179,39 @@ export function drawTitleScreen(ctx, menu, pulse, pointer, menuRects, backdrop) 
   ctx.fillText('P2 Arrows · Enter · Right Shift', 40, HEIGHT - 28);
 }
 
+function drawTitleCardDecor(ctx, cardY, animT) {
+  const midY = cardY + 118;
+  const mini = (p) => {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.scale(0.58, 0.58);
+    ctx.translate(-p.x, -p.y);
+    drawPlayerSprite(ctx, p, animT, false, PHASE.TITLE);
+    ctx.restore();
+  };
+  mini({
+    id: 101, team: TEAM.DUSK, role: 'fwd', x: 500, y: midY, vx: 8, vy: 0, angle: 0.2,
+    number: 9, displayName: 'Kai Moore', celebrate: 0,
+  });
+  mini({
+    id: 102, team: TEAM.EMBER, role: 'mid', x: 780, y: midY, vx: -6, vy: 0, angle: 2.9,
+    number: 8, displayName: 'Iris Long', celebrate: 0,
+  });
+  ctx.fillStyle = '#f6f2e8';
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.arc(640, midY - 6, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+}
+
 export function drawFulltimeCard(ctx, match) {
   ctx.fillStyle = 'rgba(4,6,14,0.42)';
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
   const [p0, p1] = possessionPct(match);
   const motm = match.manOfTheMatch ?? match.players[4];
-  const card = { x: 300, y: 168, w: WIDTH - 600, h: 340 };
+  const card = { x: 300, y: 168, w: WIDTH - 600, h: 408 };
   ctx.fillStyle = 'rgba(14,18,30,0.93)';
   roundRect(ctx, card.x, card.y, card.w, card.h, 16);
   ctx.fill();
@@ -211,17 +240,20 @@ export function drawFulltimeCard(ctx, match) {
   drawTeamStatLine(ctx, y, 'Tackles', match.tackles[0], match.tackles[1], d.primary, e.primary);
   y += 38;
   drawPossessionBars(ctx, y, p0, p1);
-  y += 36;
+  y += 44;
   ctx.fillStyle = '#c8d8ff';
   ctx.font = '600 17px system-ui, sans-serif';
+  ctx.textAlign = 'center';
   ctx.fillText('Man of the match', WIDTH / 2, y);
+  y += 30;
   const mt = teamMeta(motm.team);
   ctx.font = 'bold 22px system-ui, sans-serif';
   ctx.fillStyle = mt.primary;
-  ctx.fillText(`${motm.displayName}  #${motm.number}`, WIDTH / 2, y + 28);
+  ctx.fillText(`${motm.displayName}  #${motm.number}`, WIDTH / 2, y);
+  y += 50;
   ctx.fillStyle = '#7df0dc';
   ctx.font = '14px system-ui, sans-serif';
-  ctx.fillText('Enter or click to return to menu', WIDTH / 2, card.y + card.h - 22);
+  ctx.fillText('Enter or click to return to menu', WIDTH / 2, card.y + card.h - 26);
 }
 
 function drawTeamStatLine(ctx, y, label, v0, v1, c0, c1) {
@@ -235,13 +267,6 @@ function drawTeamStatLine(ctx, y, label, v0, v1, c0, c1) {
   ctx.textAlign = 'left';
   ctx.fillStyle = c1;
   ctx.fillText(String(v1), WIDTH / 2 + 20, y);
-}
-
-function drawStatRow(ctx, y, lLabel, lVal, mid, rVal) {
-  ctx.font = '18px system-ui, sans-serif';
-  ctx.fillStyle = '#b8c6e8';
-  ctx.textAlign = 'center';
-  ctx.fillText(`${lLabel} ${lVal}${mid}${rVal}`, WIDTH / 2, y);
 }
 
 function drawPossessionBars(ctx, y, p0, p1) {
